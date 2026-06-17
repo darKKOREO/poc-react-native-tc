@@ -55,7 +55,7 @@ These exist for specific, hard-won reasons — do not undo them:
 2. Add the route to `RootStackParamList` in `src/navigation/index.tsx` **and** register a `<Stack.Screen>`. Params are typed there — keep them minimal (pass IDs, not objects).
 3. Pick the right theme: dark `theme` for TV modules, `scTheme` for SC Asset. Don't mix tokens across modules.
 4. Input model:
-   - **TV screens**: wrap interactive elements in `FocusableItem`, set `hasTVPreferredFocus` on the first item, use the render-function child form (`{({focused}) => ...}`) when text/icon color must change on focus. For horizontal rails, follow the Welcome-screen pattern: `ScrollView horizontal` + per-item `View` refs (`collapsable={false}`) + `measureLayout` → `scrollTo` on focus.
+   - **TV screens**: wrap interactive elements in `FocusableItem`, set `hasTVPreferredFocus` on the first item, use the render-function child form (`{({focused}) => ...}`) when text/icon color must change on focus. For horizontal rails, follow the Welcome-screen pattern: `ScrollView horizontal` with an `innerViewRef` + per-item `View` refs (`collapsable={false}`) + `measureLayout` against the inner native `View` → `scrollTo` on focus. Do not pass a `findNodeHandle()` number to `measureLayout`; Fabric requires a native component ref.
    - **iPad/touch screens**: plain `Pressable` with pressed/selected styles; no focus management needed.
 5. Responsive sizing: prefer `flex` ratios and `useWindowDimensions()` (see PresentScreen's hero `height: height / 1.5`) over hardcoded pixel sizes, so layouts survive both iPad orientations.
 6. Verify: `npx tsc --noEmit`, then run on a simulator/emulator and check the actual rendering — layout bugs (wrapping tabs, clipped rails) don't show up in the type checker.

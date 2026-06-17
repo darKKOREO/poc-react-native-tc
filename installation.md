@@ -61,6 +61,70 @@ npm run android
 
 Both commands do a full native build + install, then start Metro automatically if it isn't already running.
 
+### Android TV
+
+Start an Android TV emulator in Android Studio, or from the command line:
+
+```bash
+$ANDROID_HOME/emulator/emulator -avd Television_1080p
+adb devices
+npm run android:tv
+```
+
+Build a debug APK that can be installed on an Android TV:
+
+```bash
+npm run android:tv:apk
+adb install -r android/app/build/outputs/apk/debug/app-debug.apk
+```
+
+The debug APK requires Metro:
+
+```bash
+npm start
+adb reverse tcp:8081 tcp:8081
+```
+
+To test an installer that works without Metro, build the standalone APK:
+
+```bash
+npm run android:tv:standalone
+adb install -r android/app/build/outputs/apk/standalone/app-standalone.apk
+```
+
+The standalone APK embeds `index.android.bundle` and is signed with the local
+debug key for emulator/device testing. Do not upload it to Google Play.
+
+The Android package supports both tablets and TV. Its manifest declares both
+`LAUNCHER` and `LEANBACK_LAUNCHER`, does not require a touchscreen, and includes
+the required 320×180 TV banner.
+
+For a signed Play Store bundle, create an upload key and local signing file:
+
+```bash
+keytool -genkeypair -v \
+  -storetype PKCS12 \
+  -keystore android/app/mytv-upload-key.jks \
+  -alias mytv-upload \
+  -keyalg RSA \
+  -keysize 2048 \
+  -validity 10000
+
+cp android/keystore.properties.example android/keystore.properties
+```
+
+Replace the placeholder passwords in `android/keystore.properties`, then build:
+
+```bash
+npm run android:tv:bundle
+```
+
+The signed bundle is written to:
+
+```text
+android/app/build/outputs/bundle/release/app-release.aab
+```
+
 ## 5. Day-to-day development
 
 After the first successful build, just start Metro and use Fast Refresh — no need to rebuild natively unless you add a native package or edit `ios/`/`android/`:
