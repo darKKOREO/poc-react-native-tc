@@ -8,6 +8,10 @@
   "scripts": {
     "start": "react-native start",
     "android": "react-native run-android",
+    "android:tv": "react-native run-android",
+    "android:tv:apk": "cd android && ./gradlew assembleDebug",
+    "android:tv:standalone": "cd android && ./gradlew assembleStandalone",
+    "android:tv:bundle": "cd android && ./gradlew bundleRelease",
     "ios": "react-native run-ios",
     "format": "prettier --write .",
     "test": "jest"
