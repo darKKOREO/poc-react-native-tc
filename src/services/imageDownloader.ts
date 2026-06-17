@@ -37,10 +37,12 @@ const downloadOne = async (showId: number, url: string): Promise<string> => {
 
   try {
     const result = await downloadFile({ fromUrl: url, toFile: path }).promise;
+    const bytesWritten = Number(result.bytesWritten);
     if (
       result.statusCode < 200 ||
       result.statusCode >= 300 ||
-      result.bytesWritten <= 0
+      !Number.isFinite(bytesWritten) ||
+      bytesWritten <= 0
     ) {
       throw new Error(
         `Image download failed with status ${result.statusCode} (${result.bytesWritten} bytes)`,
@@ -61,8 +63,6 @@ export const downloadAllImages = async (
   await ensureDir();
   const total = shows.length;
   let done = 0;
-  let attempted = 0;
-  let succeeded = 0;
   const results: CachedShow[] = [];
 
   for (let i = 0; i < shows.length; i += 8) {
@@ -71,10 +71,8 @@ export const downloadAllImages = async (
       batch.map(async show => {
         let localImageUri: string | null = null;
         if (show.image?.medium) {
-          attempted++;
           try {
             localImageUri = await downloadOne(show.id, show.image.medium);
-            succeeded++;
           } catch {
             // leave null — show renders placeholder
           }
@@ -85,12 +83,6 @@ export const downloadAllImages = async (
       }),
     );
     results.push(...batchResults);
-  }
-
-  if (attempted > 0 && succeeded === 0) {
-    throw new Error(
-      'All image downloads failed. Check the device date, time, and internet connection.',
-    );
   }
 
   return results;

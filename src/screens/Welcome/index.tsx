@@ -21,7 +21,6 @@ export const WelcomeScreen: React.FC = () => {
   const [dataExists, setDataExists] = useState(false);
   const [progress, setProgress] = useState({ done: 0, total: 0 });
   const railRef = useRef<ScrollView>(null);
-  const railContentRef = useRef<View>(null!);
   const itemOffsets = useRef<Record<string, number>>({});
 
   const handleItemLayout = (key: string) => (e: LayoutChangeEvent) => {
@@ -82,7 +81,6 @@ export const WelcomeScreen: React.FC = () => {
           horizontal
           showsHorizontalScrollIndicator={false}
           contentContainerStyle={styles.buttonRow}
-          innerViewRef={railContentRef}
         >
           <View onLayout={handleItemLayout('sync')}>
             <FocusableItem
