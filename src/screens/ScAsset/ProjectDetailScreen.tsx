@@ -1,10 +1,11 @@
-import React, { useState } from "react";
+import React, { useEffect, useState } from "react";
 import { View, Text, Image, StyleSheet, ScrollView } from "react-native";
 import { useNavigation, useRoute, RouteProp } from "@react-navigation/native";
 import { NativeStackNavigationProp } from "@react-navigation/native-stack";
 import { RootStackParamList } from "../../navigation";
 import { Focusable } from "../../components/Focusable";
-import { getProject, formatPriceFull } from "./data";
+import { getProject, OfflineScProject, formatPriceFull } from "./data";
+import { loadOfflineScProjects } from "../../services/storage";
 import {
   scTheme,
   scFocusRing,
@@ -17,10 +18,29 @@ type Route = RouteProp<RootStackParamList, "ScProjectDetail">;
 
 const TABS = ["Overview", "สิ่งอำนวยความสะดวก", "ผังบ้าน"] as const;
 
+const toOffline = (p: ReturnType<typeof getProject>): OfflineScProject => ({
+  ...p,
+  localCoverImage: null,
+  localGallery: [],
+});
+
 export const ScProjectDetailScreen: React.FC = () => {
   const navigation = useNavigation<Nav>();
   const route = useRoute<Route>();
-  const project = getProject(route.params.projectId);
+  const [project, setProject] = useState<OfflineScProject>(
+    toOffline(getProject(route.params.projectId)),
+  );
+
+  useEffect(() => {
+    loadOfflineScProjects().then(data => {
+      if (data) {
+        const found = data.find(p => p.id === route.params.projectId);
+        if (found) setProject(found);
+      }
+    });
+  }, [route.params.projectId]);
+
+  const gallery = project.localGallery.length ? project.localGallery : project.gallery;
 
   const [imageIndex, setImageIndex] = useState(0);
   const [activeTab, setActiveTab] = useState<(typeof TABS)[number]>("Overview");
@@ -54,11 +74,11 @@ export const ScProjectDetailScreen: React.FC = () => {
         <View style={styles.columns}>
           <View style={styles.leftColumn}>
             <Image
-              source={{ uri: project.gallery[imageIndex] }}
+              source={{ uri: gallery[imageIndex] }}
               style={styles.mainImage}
             />
             <View style={styles.thumbRow}>
-              {project.gallery.map((uri, i) => (
+              {gallery.map((uri, i) => (
                 <Focusable
                   key={uri}
                   onPress={() => setImageIndex(i)}

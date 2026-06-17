@@ -2,9 +2,6 @@ import React from 'react';
 import { NavigationContainer } from '@react-navigation/native';
 import { createNativeStackNavigator } from '@react-navigation/native-stack';
 import { WelcomeScreen } from '../screens/Welcome';
-import { HomeScreen } from '../screens/Home';
-import { DashboardScreen } from '../screens/Dashboard';
-import { MapProjectScreen } from '../screens/MapProject';
 import { ScPresentScreen } from '../screens/ScAsset/PresentScreen';
 import { ScPresentNormalScreen } from '../screens/ScAsset/PresentNormalScreen';
 import { ScProjectDetailScreen } from '../screens/ScAsset/ProjectDetailScreen';
@@ -14,11 +11,6 @@ import { ScBrowseScreen } from '../screens/ScAsset/BrowseScreen';
 
 export type RootStackParamList = {
   Welcome: undefined;
-  Home: undefined;
-  Dashboard: undefined;
-  Detail: { id: string };
-  Player: { url: string };
-  MapProject: undefined;
   ScPresent: undefined;
   ScPresentNormal: undefined;
   ScConsult: undefined;
@@ -38,9 +30,6 @@ export const AppNavigator: React.FC = () => (
       }}
     >
       <Stack.Screen name="Welcome" component={WelcomeScreen} />
-      <Stack.Screen name="Home" component={HomeScreen} />
-      <Stack.Screen name="Dashboard" component={DashboardScreen} />
-      <Stack.Screen name="MapProject" component={MapProjectScreen} />
       <Stack.Screen
         name="ScPresent"
         component={ScPresentScreen}

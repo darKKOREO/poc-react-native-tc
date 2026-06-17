@@ -1,17 +1,25 @@
-import React from 'react';
+import React, { useEffect, useState } from 'react';
 import { View, Text, StyleSheet, FlatList } from 'react-native';
 import { useNavigation } from '@react-navigation/native';
 import { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { RootStackParamList } from '../../navigation';
 import { Focusable } from '../../components/Focusable';
 import { ProjectGridCard } from './components/ProjectGridCard';
-import { SC_PROJECTS } from './data';
+import { SC_PROJECTS, OfflineScProject } from './data';
+import { loadOfflineScProjects } from '../../services/storage';
 import { scTheme, scFocusOutline, presentationTheme } from './theme';
 
 type Nav = NativeStackNavigationProp<RootStackParamList, 'ScPresent'>;
 
+const FALLBACK = SC_PROJECTS.map(p => ({ ...p, localCoverImage: null, localGallery: [] as string[] }));
+
 export const ScPresentScreen: React.FC = () => {
   const navigation = useNavigation<Nav>();
+  const [projects, setProjects] = useState<OfflineScProject[]>(FALLBACK);
+
+  useEffect(() => {
+    loadOfflineScProjects().then(data => { if (data) setProjects(data); });
+  }, []);
 
   return (
     <View style={styles.container}>
@@ -45,7 +53,7 @@ export const ScPresentScreen: React.FC = () => {
       </View>
 
       <FlatList
-        data={SC_PROJECTS}
+        data={projects}
         keyExtractor={(item) => item.id}
         numColumns={3}
         columnWrapperStyle={styles.row}

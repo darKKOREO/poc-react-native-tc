@@ -1,5 +1,10 @@
 export type ScProjectType = 'บ้านเดี่ยว' | 'คอนโด' | 'ทาวน์โฮม';
 
+export type OfflineScProject = ScProject & {
+  localCoverImage: string | null;
+  localGallery: string[];
+};
+
 export type ScProject = {
   id: string;
   name: string;

@@ -1,9 +1,9 @@
-import React from 'react';
-import { View, Text, StyleSheet } from 'react-native';
-import { FocusableItem } from '../../components/FocusableItem';
-import { BackButton } from '../../components/BackButton';
-import { theme } from '../../theme';
-import { getPlatformName } from '../../utils/platform';
+import React from "react";
+import { View, Text, StyleSheet } from "react-native";
+import { FocusableItem } from "../../components/FocusableItem";
+import { BackButton } from "../../components/BackButton";
+import { theme } from "../../theme";
+import { getPlatformName } from "../../utils/platform";
 
 export const HomeScreen: React.FC = () => {
   return (
@@ -13,13 +13,15 @@ export const HomeScreen: React.FC = () => {
       <Text style={styles.subtitle}>Platform: {getPlatformName()}</Text>
 
       <View style={styles.row}>
-        {['Movies', 'Series', 'Live TV', 'Settings'].map((item) => (
+        {["Movies", "Series", "Live TV", "Settings"].map((item) => (
           <FocusableItem
             key={item}
             onPress={() => console.log(`Pressed: ${item}`)}
           >
             {({ focused }) => (
-              <Text style={[styles.itemText, focused && styles.itemTextFocused]}>
+              <Text
+                style={[styles.itemText, focused && styles.itemTextFocused]}
+              >
                 {item}
               </Text>
             )}
@@ -39,7 +41,7 @@ const styles = StyleSheet.create({
   title: {
     color: theme.colors.text,
     fontSize: theme.fontSize.title,
-    fontWeight: 'bold',
+    fontWeight: "bold",
     marginBottom: theme.spacing.sm,
   },
   subtitle: {
@@ -48,7 +50,7 @@ const styles = StyleSheet.create({
     marginBottom: theme.spacing.xl,
   },
   row: {
-    flexDirection: 'row',
+    flexDirection: "row",
     gap: theme.spacing.md,
   },
   itemText: {
@@ -57,6 +59,6 @@ const styles = StyleSheet.create({
   },
   itemTextFocused: {
     color: theme.colors.background,
-    fontWeight: '700',
+    fontWeight: "700",
   },
 });

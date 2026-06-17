@@ -1,154 +1,104 @@
-import React, { useEffect, useRef, useState } from 'react';
-import { View, Text, StyleSheet, ActivityIndicator, ScrollView, LayoutChangeEvent } from 'react-native';
-import { NativeStackNavigationProp } from '@react-navigation/native-stack';
+import React, { useEffect, useState } from 'react';
+import { View, Text, StyleSheet, ActivityIndicator } from 'react-native';
 import { useNavigation } from '@react-navigation/native';
+import { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { FocusableItem } from '../../components/FocusableItem';
-import { BackButton } from '../../components/BackButton';
 import { theme } from '../../theme';
 import { RootStackParamList } from '../../navigation';
-import { fetchShows } from '../../services/api';
-import { saveShows, hasShows } from '../../services/storage';
-import { downloadAllImages } from '../../services/imageDownloader';
+import { SC_PROJECTS } from '../ScAsset/data';
+import { syncScProjects } from '../../services/scProjectSync';
+import { saveOfflineScProjects, hasOfflineScProjects } from '../../services/storage';
+import { ensureOfflinePack } from '../../services/mapTiles';
 
 type WelcomeNavProp = NativeStackNavigationProp<RootStackParamList, 'Welcome'>;
 
-type SyncState = 'idle' | 'syncing' | 'done' | 'error';
+type SyncState = 'idle' | 'syncing-images' | 'syncing-map' | 'done' | 'error';
 
 export const WelcomeScreen: React.FC = () => {
   const navigation = useNavigation<WelcomeNavProp>();
   const [syncState, setSyncState] = useState<SyncState>('idle');
   const [errorMsg, setErrorMsg] = useState('');
-  const [dataExists, setDataExists] = useState(false);
+  const [alreadySynced, setAlreadySynced] = useState(false);
   const [progress, setProgress] = useState({ done: 0, total: 0 });
-  const railRef = useRef<ScrollView>(null);
-  const itemOffsets = useRef<Record<string, number>>({});
-
-  const handleItemLayout = (key: string) => (e: LayoutChangeEvent) => {
-    itemOffsets.current[key] = e.nativeEvent.layout.x;
-  };
-
-  const scrollItemIntoView = (key: string) => {
-    const x = itemOffsets.current[key];
-    if (x === undefined) return;
-    railRef.current?.scrollTo({ x: Math.max(0, x - theme.spacing.lg), animated: true });
-  };
 
   useEffect(() => {
-    hasShows().then(setDataExists);
+    hasOfflineScProjects().then(setAlreadySynced);
   }, []);
 
   const handleSync = async () => {
-    console.log('[Sync] button pressed');
-    setSyncState('syncing');
+    setSyncState('syncing-images');
     setErrorMsg('');
+    setProgress({ done: 0, total: 0 });
     try {
-      console.log('[Sync] fetching from TVMaze...');
-      const shows = await fetchShows();
-      console.log(`[Sync] got ${shows.length} shows, downloading images...`);
-      setProgress({ done: 0, total: shows.length });
-      const cachedShows = await downloadAllImages(shows, (done, total) => {
+      const cached = await syncScProjects(SC_PROJECTS, (done, total) => {
         setProgress({ done, total });
       });
-      await saveShows(cachedShows);
-      setDataExists(true);
+      await saveOfflineScProjects(cached);
+
+      setSyncState('syncing-map');
+      await ensureOfflinePack();
+
       setSyncState('done');
-      console.log('[Sync] done');
+      setAlreadySynced(true);
     } catch (e: any) {
-      console.error('[Sync] error:', e.message);
       setErrorMsg(e.message ?? 'Unknown error');
       setSyncState('error');
     }
   };
 
+  const isSyncing = syncState === 'syncing-images' || syncState === 'syncing-map';
+
   return (
     <View style={styles.container}>
-      <BackButton />
-      <Text style={styles.logo}>MyTV</Text>
-      <Text style={styles.tagline}>Your entertainment, on every screen</Text>
+      <Text style={styles.logo}>SC ASSET</Text>
+      <Text style={styles.tagline}>Sales Presentation System</Text>
 
-      {syncState === 'syncing' ? (
-        <View style={styles.syncingRow}>
+      {isSyncing ? (
+        <View style={styles.syncingBox}>
           <ActivityIndicator size="large" color={theme.colors.primary} />
           <Text style={styles.syncingText}>
-            {progress.total === 0
-              ? 'Fetching shows...'
-              : `Downloading images... ${progress.done}/${progress.total}`}
+            {syncState === 'syncing-images'
+              ? progress.total === 0
+                ? 'กำลังเริ่มต้น...'
+                : `กำลังดาวน์โหลดรูปภาพ... ${progress.done}/${progress.total}`
+              : 'กำลังดาวน์โหลดแผนที่...'}
           </Text>
         </View>
       ) : (
-        <ScrollView
-          ref={railRef}
-          horizontal
-          showsHorizontalScrollIndicator={false}
-          contentContainerStyle={styles.buttonRow}
-        >
-          <View onLayout={handleItemLayout('sync')}>
-            <FocusableItem
-              hasTVPreferredFocus={!dataExists}
-              onPress={handleSync}
-              onFocus={() => scrollItemIntoView('sync')}
-              style={styles.button}
-            >
-              {({ focused }) => (
-                <Text style={[styles.buttonText, focused && styles.buttonTextFocused]}>
-                  {syncState === 'done' ? 'Sync Again' : 'Sync Data'}
-                </Text>
-              )}
-            </FocusableItem>
-          </View>
+        <View style={styles.buttonRow}>
+          <FocusableItem
+            hasTVPreferredFocus={!alreadySynced}
+            onPress={handleSync}
+            style={styles.button}
+          >
+            {({ focused }) => (
+              <Text style={[styles.buttonText, focused && styles.buttonTextFocused]}>
+                {alreadySynced ? 'Sync ใหม่' : 'Sync ข้อมูล'}
+              </Text>
+            )}
+          </FocusableItem>
 
-          {dataExists && (
-            <View onLayout={handleItemLayout('browse')}>
-              <FocusableItem
-                hasTVPreferredFocus
-                onPress={() => navigation.navigate('Dashboard')}
-                onFocus={() => scrollItemIntoView('browse')}
-                style={styles.button}
-              >
-                {({ focused }) => (
-                  <Text style={[styles.buttonText, focused && styles.buttonTextFocused]}>
-                    Browse
-                  </Text>
-                )}
-              </FocusableItem>
-            </View>
-          )}
-
-          <View onLayout={handleItemLayout('map')}>
+          {alreadySynced && (
             <FocusableItem
-              onPress={() => navigation.navigate('MapProject')}
-              onFocus={() => scrollItemIntoView('map')}
-              style={styles.button}
-            >
-              {({ focused }) => (
-                <Text style={[styles.buttonText, focused && styles.buttonTextFocused]}>
-                  Map Demo
-                </Text>
-              )}
-            </FocusableItem>
-          </View>
-
-          <View onLayout={handleItemLayout('scAsset')}>
-            <FocusableItem
+              hasTVPreferredFocus
               onPress={() => navigation.navigate('ScPresentNormal')}
-              onFocus={() => scrollItemIntoView('scAsset')}
               style={styles.button}
             >
               {({ focused }) => (
                 <Text style={[styles.buttonText, focused && styles.buttonTextFocused]}>
-                  SC Asset
+                  เข้าใช้งาน
                 </Text>
               )}
             </FocusableItem>
-          </View>
-        </ScrollView>
+          )}
+        </View>
       )}
 
       {syncState === 'done' && (
-        <Text style={styles.successText}>Sync complete — data saved to device</Text>
+        <Text style={styles.successText}>พร้อมใช้งาน — ข้อมูลบันทึกไว้ในอุปกรณ์แล้ว</Text>
       )}
       {syncState === 'error' && (
-        <Text style={styles.errorText}>Error: {errorMsg}</Text>
+        <Text style={styles.errorText}>เกิดข้อผิดพลาด: {errorMsg}</Text>
       )}
     </View>
   );
@@ -164,9 +114,9 @@ const styles = StyleSheet.create({
   },
   logo: {
     color: theme.colors.primary,
-    fontSize: 96,
+    fontSize: 64,
     fontWeight: 'bold',
-    letterSpacing: 4,
+    letterSpacing: 6,
   },
   tagline: {
     color: theme.colors.textSecondary,
@@ -176,13 +126,11 @@ const styles = StyleSheet.create({
   buttonRow: {
     flexDirection: 'row',
     gap: theme.spacing.md,
-    paddingHorizontal: theme.spacing.lg,
-    height: 100,
   },
   button: {
     paddingHorizontal: theme.spacing.xl,
     paddingVertical: theme.spacing.sm,
-    minWidth: 260,
+    minWidth: 220,
     alignItems: 'center',
   },
   buttonText: {
@@ -194,7 +142,7 @@ const styles = StyleSheet.create({
     color: theme.colors.background,
     fontWeight: '700',
   },
-  syncingRow: {
+  syncingBox: {
     alignItems: 'center',
     gap: theme.spacing.sm,
   },

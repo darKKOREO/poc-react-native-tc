@@ -1,4 +1,4 @@
-import React, { useRef, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { View, Text, StyleSheet, Pressable, ScrollView, TextInput } from 'react-native';
 import { useNavigation } from '@react-navigation/native';
 import { NativeStackNavigationProp } from '@react-navigation/native-stack';
@@ -8,7 +8,8 @@ import { MAP_MIN_ZOOM, MAP_MAX_ZOOM } from '@/services/mapTiles';
 import { RootStackParamList } from '../../navigation';
 import { Focusable } from '../../components/Focusable';
 import { ProjectCard } from './components/ProjectCard';
-import { SC_PROJECTS, ScProject, formatPriceShort } from './data';
+import { SC_PROJECTS, OfflineScProject, formatPriceShort } from './data';
+import { loadOfflineScProjects } from '../../services/storage';
 import { scTheme, scFocusRing } from './theme';
 
 type Nav = NativeStackNavigationProp<RootStackParamList, 'ScBrowse'>;
@@ -18,20 +19,27 @@ const INITIAL_ZOOM = 10;
 
 const FILTER_CHIPS = ['ทุกประเภท ▾', 'งบประมาณ ▾', 'โครงการใหม่'];
 
+const FALLBACK = SC_PROJECTS.map(p => ({ ...p, localCoverImage: null, localGallery: [] as string[] }));
+
 export const ScBrowseScreen: React.FC = () => {
   const navigation = useNavigation<Nav>();
   const cameraRef = useRef<CameraRef>(null);
+  const [allProjects, setAllProjects] = useState<OfflineScProject[]>(FALLBACK);
   const [search, setSearch] = useState('');
   const [selectedId, setSelectedId] = useState<string | null>(SC_PROJECTS[0].id);
 
+  useEffect(() => {
+    loadOfflineScProjects().then(data => { if (data) setAllProjects(data); });
+  }, []);
+
   const query = search.trim().toLowerCase();
   const projects = query
-    ? SC_PROJECTS.filter(
+    ? allProjects.filter(
         p => p.name.toLowerCase().includes(query) || p.location.toLowerCase().includes(query),
       )
-    : SC_PROJECTS;
+    : allProjects;
 
-  const selectFromList = (project: ScProject) => {
+  const selectFromList = (project: OfflineScProject) => {
     setSelectedId(project.id);
     cameraRef.current?.flyTo({
       center: [project.lng, project.lat],

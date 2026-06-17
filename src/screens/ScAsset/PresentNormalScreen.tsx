@@ -14,13 +14,17 @@ import { RootStackParamList } from "../../navigation";
 import { Focusable } from "../../components/Focusable";
 import { ScHeader } from "./components/ScHeader";
 import { ProjectCard } from "./components/ProjectCard";
-import { SC_PROJECTS, formatPriceThai } from "./data";
+import { SC_PROJECTS, OfflineScProject, formatPriceThai } from "./data";
+import { loadOfflineScProjects } from "../../services/storage";
 import { scTheme, scFocusRing, scFocusOutline } from "./theme";
 
 type Nav = NativeStackNavigationProp<RootStackParamList, "ScPresentNormal">;
 
+const FALLBACK = SC_PROJECTS.map(p => ({ ...p, localCoverImage: null, localGallery: [] as string[] }));
+
 export const ScPresentNormalScreen: React.FC = () => {
   const navigation = useNavigation<Nav>();
+  const [projects, setProjects] = useState<OfflineScProject[]>(FALLBACK);
   const [projectIndex, setProjectIndex] = useState(0);
   const [liked, setLiked] = useState(false);
   const [imageIndex, setImageIndex] = useState(0);
@@ -28,12 +32,17 @@ export const ScPresentNormalScreen: React.FC = () => {
 
   const { height } = useWindowDimensions();
 
-  const project = SC_PROJECTS[projectIndex];
-  const gallery = project.gallery.length ? project.gallery : [project.imageUrl];
-  const suggestions = SC_PROJECTS.filter((p) => p.id !== project.id).slice(
-    0,
-    3,
-  );
+  useEffect(() => {
+    loadOfflineScProjects().then(data => { if (data) setProjects(data); });
+  }, []);
+
+  const project = projects[projectIndex];
+  const gallery = project.localGallery.length
+    ? project.localGallery
+    : project.gallery.length
+    ? project.gallery
+    : [project.imageUrl];
+  const suggestions = projects.filter((p) => p.id !== project.id).slice(0, 3);
 
   useEffect(() => {
     setImageIndex(0);
@@ -169,7 +178,7 @@ export const ScPresentNormalScreen: React.FC = () => {
                 key={p.id}
                 project={p}
                 onPress={() =>
-                  setProjectIndex(SC_PROJECTS.findIndex((sp) => sp.id === p.id))
+                  setProjectIndex(projects.findIndex((sp) => sp.id === p.id))
                 }
               />
             ))}

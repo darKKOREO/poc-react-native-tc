@@ -6,7 +6,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ## Project Overview
 
-A React Native TV app POC targeting tvOS, Android TV, Tizen (Samsung), and webOS (LG). The web platform (Tizen/webOS) uses `react-native-web` to render via a browser-based bundle. The app is **offline-first**: data is fetched from TVMaze once and stored on-device via AsyncStorage; the Dashboard reads only from local storage.
+A React Native TV app POC targeting tvOS, Android TV, Tizen (Samsung), and webOS (LG). The web platform (Tizen/webOS) uses `react-native-web` to render via a browser-based bundle. The app is an **offline-first SC Asset real estate sales presentation system**: project data and images are synced once from remote URLs and stored on-device via AsyncStorage + local filesystem; all subsequent screens read only from local storage.
 
 ## Commands
 
@@ -48,18 +48,39 @@ npx tsc --noEmit
 ```
 App.tsx               # Entry — imports Reactotron in __DEV__, mounts AppNavigator
 src/
-  navigation/         # React Navigation stack (RootStackParamList: Welcome, Home, Dashboard, Detail, Player, MapProject)
+  navigation/         # React Navigation stack
+                      # RootStackParamList: Welcome, ScPresent, ScPresentNormal,
+                      #   ScConsult, ScBrowse, ScRegister, ScProjectDetail
   screens/
-    Welcome/          # Sync screen: fetches TVMaze API → saves to AsyncStorage; shows Browse button when data exists; "Map Demo" button → MapProject
-    Dashboard/        # Grid of TV shows loaded from AsyncStorage (4-column FlatList)
-    Home/             # Menu screen (Movies, Series, Live TV, Settings)
-    MapProject/       # Offline MapLibre map of Bangkok with project price bubbles, clustering, and a synced project list panel — see MAP_SETUP.md
+    Welcome/          # Sync screen: downloads SC Asset project images → saves to AsyncStorage;
+                      #   shows "Sync ข้อมูล" and (after sync) "เข้าใช้งาน" → ScPresentNormal
+    ScAsset/
+      PresentScreen.tsx      # Full-screen presentation mode (swipe/D-pad between projects, gallery)
+      PresentNormalScreen.tsx # Standard presentation mode with project grid and detail panel
+      BrowseScreen.tsx       # Map + list split view: MapLibre map with project pins + search/filter
+      ProjectDetailScreen.tsx # Full project detail: gallery, specs, amenities, CTA buttons
+      ConsultScreen.tsx       # Consulting filter screen (type / location / budget)
+      RegisterScreen.tsx      # Customer registration form
+      components/
+        ProjectCard.tsx      # Compact project card used in list/panel views
+        ProjectGridCard.tsx  # Grid card used in PresentNormalScreen
+        ScHeader.tsx         # Shared header bar with SC Asset branding
+      data.ts                # SC_PROJECTS (8 mock projects), ScProject / OfflineScProject types,
+                             #   formatPrice* helpers, PROJECT_TYPES / LOCATIONS / BUDGET_RANGES
+      theme.ts               # SC Asset design tokens (scTheme, scFocusRing, scFocusOutline)
   components/
-    FocusableItem/    # TV-focusable primitive using Pressable — accepts children as ReactNode or render function ({focused}) => ReactNode
+    FocusableItem/    # TV-focusable primitive using Pressable — bakes in dark theme focus colors
+                      #   (white bg + red border + 1.1x scale); accepts children as ReactNode or
+                      #   render function ({focused}) => ReactNode
+    Focusable/        # Theme-agnostic sibling of FocusableItem — applies caller-supplied
+                      #   `focusedStyle` without any built-in colors; use inside ScAsset screens
+    BackButton/       # Reusable back navigation button
   services/
-    api.ts            # TVMaze fetch via axios; logs request/response to Reactotron via tron()
-    storage.ts        # AsyncStorage wrapper: saveShows / loadShows / hasShows
-    imageDownloader.ts # Downloads show images to disk via @dr.pogodin/react-native-fs for offline caching
+    scProjectSync.ts  # Downloads cover image + gallery for each SC_PROJECT to local filesystem
+                      #   via @dr.pogodin/react-native-fs; returns OfflineScProject[]
+    storage.ts        # AsyncStorage wrapper: saveOfflineScProjects / loadOfflineScProjects /
+                      #   hasOfflineScProjects
+    mapTiles.ts       # ensureOfflinePack() — downloads Bangkok offline tile pack once
   hooks/
     useTVRemote.ts    # Unified D-pad input: keyboard events on web, useTVEventHandler on tvOS/Android TV
   utils/
@@ -73,19 +94,18 @@ src/
 
 ## Key Design Decisions
 
-- **`FocusableItem` uses `Pressable`, not `TouchableHighlight`**: `TouchableHighlight.onFocus` does not fire reliably on Android TV. `Pressable` fires `onFocus`/`onBlur` correctly on D-pad navigation.
-- **Children as render function**: `FocusableItem` accepts `children` as either `ReactNode` or `({focused}) => ReactNode`. Use the render function form when the child text/icon needs to change color on focus (e.g. white background → dark text).
-- **Focus styling**: focused state = white background + red border + 1.1x scale. Unfocused = dark `surface` background. Always set `hasTVPreferredFocus` on the first item of each screen.
-- **Data flow**: Welcome screen fetches → AsyncStorage. Dashboard reads only from AsyncStorage — never fetches directly. This enforces the offline-first contract.
-- **HTTP client is `axios`, not `fetch`**: `fetch` in React Native 0.85 + Hermes is native and bypasses JS-layer interceptors. Axios uses `XMLHttpRequest` and is required for Reactotron network logging to work.
-- **Reactotron network logging is manual**: Reactotron's built-in Network tab does not capture requests (Hermes incompatibility). Network calls are logged explicitly via `tron()` in `src/services/api.ts` using `Reactotron.display()`, which shows in the Timeline tab.
+- **`FocusableItem` vs `Focusable`**: Two focusable primitives exist. `FocusableItem` bakes in the dark-theme focus style (white bg + red border + 1.1x scale) — use it on generic screens. `Focusable` is theme-agnostic and accepts a caller-supplied `focusedStyle` — use it inside `ScAsset/` screens that have their own `scTheme`. Both use `Pressable` (not `TouchableHighlight`, which does not fire `onFocus` reliably on Android TV).
+- **Children as render function**: Both components accept `children` as either `ReactNode` or `({focused}) => ReactNode`. Use the render function form when the child text/icon must change color on focus.
+- **Focus styling**: Always set `hasTVPreferredFocus` on the first focusable item of each screen so D-pad navigation lands correctly on entry.
+- **Data flow**: Welcome screen syncs SC Asset project images to the local filesystem via `scProjectSync.ts`, then saves `OfflineScProject[]` to AsyncStorage. All ScAsset screens read only from `loadOfflineScProjects()` — never from network. This enforces the offline-first contract.
+- **Offline image paths**: `scProjectSync.ts` writes files to `DocumentDirectoryPath/sc_projects/images/<projectId>/`. `OfflineScProject.localCoverImage` and `.localGallery` hold `file://` URIs. Screens fall back to the remote `imageUrl` when `localCoverImage` is `null` (sync not yet done).
+- **Map in BrowseScreen**: Uses `@maplibre/maplibre-react-native` (native module — requires `pod install` after install). Bangkok offline tile pack is downloaded once via `ensureOfflinePack()` (`src/services/mapTiles.ts`). The `ScBrowseScreen` shows a split map + project list view with search and filter chips.
 - **Navigation**: `RootStackParamList` is defined in `src/navigation/index.tsx`. Add new screen types there when adding screens.
 - **Path alias**: `@/*` maps to `src/*` — configured via `babel-plugin-module-resolver` in `babel.config.js` (and mirrored in `tsconfig.json` for the type checker).
 - **Bare React Native CLI**: This is a bare RN CLI project (no Expo). iOS dependencies are managed via CocoaPods through Bundler (`Gemfile` / `bundle exec pod install`); Android autolinking is the standard `@react-native-community/cli` autolinking.
 - **`react-native` is aliased to `react-native-tvos`**: `package.json` aliases `react-native` to `npm:react-native-tvos@^0.85.3-0`. `react-native-tvos` bundles its own nested copy of plain `react-native` for its internal deps — `metro.config.js` overrides `resolver.resolveRequest` to force every `react-native`/`react-native/*` import to resolve to the single top-level `node_modules/react-native` (react-native-tvos), preventing duplicate module instances. Do not remove this override.
 - **New Architecture (Fabric/TurboModules) + Hermes** are enabled by default (`android/gradle.properties`: `newArchEnabled=true`, `hermesEnabled=true`; iOS `Info.plist`: `RCTNewArchEnabled: true`).
 - **Multi-platform targeting**: Use `Platform.OS` and flags in `src/utils/platform.ts` for platform branches — never hardcode platform strings.
-- **Map Demo (`MapProject`)**: Uses `@maplibre/maplibre-react-native` (native module — requires `pod install` / `expo run:android` after install, see MAP_SETUP.md) and `supercluster` for marker clustering. The Bangkok offline tile pack is downloaded once via `ensureOfflinePack()` (`src/services/mapTiles.ts`); panning is restricted to `BANGKOK_BOUNDS` so the map stays usable offline. Mock project data (`src/services/projects.ts`) is seeded into AsyncStorage on first load via `saveProjects`/`loadProjects`/`hasProjects`, following the same offline-first pattern as the TVMaze data.
 
 ## Debugging
 
@@ -94,7 +114,7 @@ See `instructions.md` for the full Reactotron setup guide. Summary:
 - Open Reactotron desktop app before starting the app
 - Device connects automatically at `10.0.2.2:9090` (Android emulator host)
 - `console.log` and `Reactotron.display()` both appear in the **Timeline** tab
-- The **Network** tab will be empty — use the Timeline and look for `→ REQUEST` / `← RESPONSE` entries from `src/services/api.ts`
+- The **Network** tab will be empty (Hermes incompatibility); log network calls explicitly via `tron()` using `Reactotron.display()` in any service file that does network I/O
 
 <!-- headroom:learn:start -->
 
